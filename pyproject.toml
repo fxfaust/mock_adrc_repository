@@ -1,0 +1,10 @@
+[project]
+name = "mock-adrc-repository"
+version = "0.1.0"
+description = "Test project for Franklin's enrichment"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "pandas>=2.3.3",
+    "requests>=2.32.5",
+]
