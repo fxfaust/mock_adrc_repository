@@ -56,7 +56,7 @@ protein_results (result_id, visit_id, protein_name, uniprot_id, npx_value, qc_fl
 - Map FHIR resources to flat REDCap fields (this mapping logic is a key part of the pipeline)
 
 ## Repository Structure Goals
-- Single `docker-compose.yml` defining all services
+- Single `docker-compose.yml` defining all services: DONE
 - Each pipeline as a standalone Python script
 - Synthea output volume + FHIR bundle loader script committed to repo
 - README documenting the full architecture
