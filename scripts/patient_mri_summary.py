@@ -24,8 +24,6 @@ FHIR_DIR = Path(__file__).parent.parent / "synthea-output" / "fhir"
 BRAIN_MRI_SNOMED = "241598000"
 MS_SNOMED = "24700007"
 
-SKIP_FILES = {"hospitalInformation1782442859864.json", "practitionerInformation1782442859864.json"}
-
 
 def _coding_codes(coding_list: list) -> list:
     return [c.get("code", "") for c in coding_list]
@@ -123,20 +121,31 @@ def _extract_brain_mris(resources: list[dict]) -> dict:
             None,
         )
         location = s.get("location", {}).get("display")
-        series = s.get("series", [{}])[0]
-        instances = series.get("instance", [])
+        all_series = s.get("series", [])
+        first_series = all_series[0] if all_series else {}
 
-        t1_uid, t1_sop = _extract_instance(instances, "T1 Weighted Axial Brain")
-        flair_uid, flair_sop = _extract_instance(instances, "FLAIR Axial Brain")
+        t1_series = next(
+            (ser for ser in all_series
+             if any(inst.get("title") == "T1 Weighted Axial Brain" for inst in ser.get("instance", []))),
+            {},
+        )
+        flair_series = next(
+            (ser for ser in all_series
+             if any(inst.get("title") == "FLAIR Axial Brain" for inst in ser.get("instance", []))),
+            {},
+        )
+        t1_uid, t1_sop = _extract_instance(t1_series.get("instance", []), "T1 Weighted Axial Brain")
+        flair_uid, flair_sop = _extract_instance(flair_series.get("instance", []), "FLAIR Axial Brain")
 
         study_records.append({
             "study_id": s.get("id"),
             "study_uid": identifier,
             "date": s.get("started"),
             "location": location,
-            "series_uid": series.get("uid"),
-            "modality": series.get("modality", {}).get("display"),
-            "body_site": series.get("bodySite", {}).get("display"),
+            "t1_series_uid": t1_series.get("uid"),
+            "flair_series_uid": flair_series.get("uid"),
+            "modality": first_series.get("modality", {}).get("display"),
+            "body_site": first_series.get("bodySite", {}).get("display"),
             "t1_instance_uid": t1_uid,
             "t1_sop_class": t1_sop,
             "flair_instance_uid": flair_uid,
@@ -171,7 +180,7 @@ def process_bundle(path: Path) -> Optional[dict]:
 
 rows = []
 for path in sorted(FHIR_DIR.glob("*.json")):
-    if path.name in SKIP_FILES:
+    if path.name.startswith(("hospitalInformation", "practitionerInformation")):
         continue
     row = process_bundle(path)
     if row:

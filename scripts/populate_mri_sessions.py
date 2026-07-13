@@ -28,8 +28,6 @@ FLAIR_ZIP = SRC_SESSION / "3D_FLAIR.dicom.zip"
 
 MR_SOPClassUID = "1.2.840.10008.5.1.4.1.1.4"
 
-SKIP_FILES = {"hospitalInformation1782861434807.json", "practitionerInformation1782861434807.json"}
-
 
 def _extract_patient(resource: dict) -> dict:
     name_entry = resource.get("name", [{}])[0]
@@ -45,8 +43,14 @@ def _extract_patient(resource: dict) -> dict:
 
 
 def _is_mr_study(resource: dict) -> bool:
-    return resource.get("resourceType") == "ImagingStudy" and any(
-        s.get("modality", {}).get("code") == "MR" for s in resource.get("series", [])
+    if resource.get("resourceType") != "ImagingStudy":
+        return False
+    if not any(s.get("modality", {}).get("code") == "MR" for s in resource.get("series", [])):
+        return False
+    return any(
+        c.get("code") == "241598000"
+        for pc in resource.get("procedureCode", [])
+        for c in pc.get("coding", [])
     )
 
 
@@ -65,31 +69,23 @@ def _parse_study(resource: dict) -> dict:
         study_date = study_time = ""
 
     series_list = resource.get("series", [])
+    if len(series_list) < 2:
+        raise ValueError(
+            f"ImagingStudy {resource.get('id')} has {len(series_list)} series; expected 2 (T1 + FLAIR)"
+        )
 
-    # Bundles generated before the module fix have 1 series with 2 instances.
-    # Bundles after the fix have 2 series with 1 instance each.
-    if len(series_list) >= 2:
-        t1_series = next(
-            (s for s in series_list if s.get("instance", [{}])[0].get("title") == "T1 Weighted Axial Brain"),
-            series_list[0],
-        )
-        flair_series = next(
-            (s for s in series_list if s.get("instance", [{}])[0].get("title") == "FLAIR Axial Brain"),
-            series_list[1],
-        )
-        t1_series_uid = t1_series["uid"]
-        flair_series_uid = flair_series["uid"]
-        t1_instance_uid = t1_series["instance"][0]["uid"]
-        flair_instance_uid = flair_series["instance"][0]["uid"]
-    else:
-        instances = series_list[0].get("instance", [])
-        t1_inst = next((i for i in instances if i.get("title") == "T1 Weighted Axial Brain"), {})
-        flair_inst = next((i for i in instances if i.get("title") == "FLAIR Axial Brain"), {})
-        t1_instance_uid = t1_inst.get("uid", generate_uid())
-        flair_instance_uid = flair_inst.get("uid", generate_uid())
-        # Reuse instance UIDs as series UIDs for the fallback case
-        t1_series_uid = t1_instance_uid
-        flair_series_uid = flair_instance_uid
+    t1_series = next(
+        (s for s in series_list if (s.get("instance") or [{}])[0].get("title") == "T1 Weighted Axial Brain"),
+        series_list[0],
+    )
+    flair_series = next(
+        (s for s in series_list if (s.get("instance") or [{}])[0].get("title") == "FLAIR Axial Brain"),
+        series_list[1],
+    )
+    t1_series_uid = t1_series["uid"]
+    flair_series_uid = flair_series["uid"]
+    t1_instance_uid = t1_series["instance"][0]["uid"]
+    flair_instance_uid = flair_series["instance"][0]["uid"]
 
     return {
         "id": resource["id"],
@@ -136,22 +132,27 @@ def _process_session(patient: dict, study: dict, index: int, total: int) -> None
     dest.mkdir(parents=True, exist_ok=True)
     print(f"[{index}/{total}] {patient['id'][:8]}.../{study['id'][:8]}...")
 
-    for zip_src in (T1_ZIP, FLAIR_ZIP):
-        zip_dest = dest / zip_src.name
-        shutil.copy2(zip_src, zip_dest)
-        with zipfile.ZipFile(zip_dest) as zf:
-            zf.extractall(dest)
+    t1_dir, flair_dir = dest / "2", dest / "4"
+    if not t1_dir.is_dir():
+        for zip_src in (T1_ZIP, FLAIR_ZIP):
+            zip_dest = dest / zip_src.name
+            shutil.copy2(zip_src, zip_dest)
+            with zipfile.ZipFile(zip_dest) as zf:
+                zf.extractall(dest)
+        if not t1_dir.is_dir() or not flair_dir.is_dir():
+            raise RuntimeError(
+                f"Expected subdirectories 2/ and 4/ not found in {dest} after extraction. "
+                "Verify that the source zips extract to '2/' and '4/' internally."
+            )
 
-    t1_files = sorted((dest / "2").glob("*.dcm"))
-    for dcm_path in t1_files:
+    for dcm_path in sorted(t1_dir.glob("*.dcm")):
         _patch_dicom(dcm_path, patient, study,
                      series_uid=study["t1_series_uid"],
                      instance_uid=study["t1_instance_uid"],
                      series_description="T1 Weighted Axial Brain",
                      series_number=1)
 
-    flair_files = sorted((dest / "4").glob("*.dcm"))
-    for dcm_path in flair_files:
+    for dcm_path in sorted(flair_dir.glob("*.dcm")):
         _patch_dicom(dcm_path, patient, study,
                      series_uid=study["flair_series_uid"],
                      instance_uid=study["flair_instance_uid"],
@@ -162,7 +163,7 @@ def _process_session(patient: dict, study: dict, index: int, total: int) -> None
 def collect_sessions() -> list[tuple[dict, dict]]:
     sessions = []
     for path in sorted(FHIR_DIR.glob("*.json")):
-        if path.name in SKIP_FILES:
+        if path.name.startswith(("hospitalInformation", "practitionerInformation")):
             continue
         with open(path) as f:
             bundle = json.load(f)
