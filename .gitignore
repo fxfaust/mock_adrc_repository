@@ -8,3 +8,6 @@ wheels/
 
 # Virtual environments
 .venv
+
+# MRI Brain Scans (Franklin's personal data, not to be published to portfolio repo)
+mri_brain_scans

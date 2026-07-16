@@ -13,7 +13,13 @@ WORKDIR /synthea
 RUN curl -fsSL -o synthea-with-dependencies.jar \
     https://github.com/synthetichealth/synthea/releases/latest/download/synthea-with-dependencies.jar
 
+# Custom modules go in ./modules/ — Synthea loads them alongside built-in modules at runtime
+COPY modules/ ./modules/
+
+# Properties file controls demographics, output format, and age range
+COPY synthea.properties ./synthea.properties
+
 ENTRYPOINT ["java", "-jar", "synthea-with-dependencies.jar"]
-# default synthea commands: java -jar synthea-with-dependencies.jar -p 60 -s 42 
-# (60 patients, seeded with 42 to keep generated patient data consistent every time it is run)
+# 60 MS patients, fixed seed for reproducibility
+# No -m flag: all modules run (custom ms_brain_mri + standard health history)
 CMD ["-p", "60", "-s", "42"]

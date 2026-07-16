@@ -1,0 +1,227 @@
+{
+  "name": "Multiple Sclerosis with Brain MRI",
+  "remarks": [
+    "Simulates relapsing-remitting MS (RRMS) with brain MRI at diagnosis and annual follow-up.",
+    "~10% of the generated population gets MS — intended as a minority etiology in the ADRC cohort.",
+    "Some MS patients may also have Alzheimer's/VaD (via dementia.json) — this is clinically realistic.",
+    "Generates two ImagingStudy resources per MS patient (diagnostic + 1-year follow-up) with MR modality,",
+    "T1 and FLAIR series — consistent with standard-of-care neuroimaging for MS monitoring.",
+    "SNOMED 24700007 = Multiple sclerosis. SNOMED 241598000 = Brain MRI procedure.",
+    "DMT: dimethyl fumarate (Tecfidera) — first-line RRMS therapy.",
+    "",
+    "NOTE — Both MRI studies are modeled within a single long encounter (the diagnosis encounter",
+    "extended by an inline 1-year delay). This is an intentional simplification to work around a",
+    "Synthea limitation where second Encounter states after EncounterEnd reliably fail to fire.",
+    "Both ImagingStudy resources have distinct started timestamps 1 year apart.",
+    "",
+    "NOTE — Brain MRI scoping (project-specific quirk):",
+    "In real clinical practice, brain MRI is standard of care for all dementia etiologies,",
+    "not just MS. In this project, ImagingStudy resources are generated ONLY for MS patients",
+    "because the only de-identified MRI scans available for DICOM/Orthanc testing were",
+    "sourced from an MS cohort (T1 and FLAIR sequences only). Alzheimer's and Vascular",
+    "Dementia patients intentionally do NOT receive synthetic MRI references here.",
+    "This is NOT representative of real-world clinical practice."
+  ],
+  "states": {
+
+    "Initial": {
+      "type": "Initial",
+      "distributed_transition": [
+        { "distribution": 0.10, "transition": "Age_Guard" },
+        { "distribution": 0.90, "transition": "Terminal" }
+      ]
+    },
+
+    "Terminal": {
+      "type": "Terminal"
+    },
+
+    "Age_Guard": {
+      "type": "Guard",
+      "allow": {
+        "condition_type": "Age",
+        "operator": ">=",
+        "quantity": 18,
+        "unit": "years"
+      },
+      "direct_transition": "MS_Onset_Delay"
+    },
+
+    "MS_Onset_Delay": {
+      "type": "Delay",
+      "range": {
+        "low": 0,
+        "high": 8,
+        "unit": "years"
+      },
+      "direct_transition": "MS_Condition_Onset"
+    },
+
+    "MS_Condition_Onset": {
+      "type": "ConditionOnset",
+      "assign_to_attribute": "ms_condition",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "24700007",
+          "display": "Multiple sclerosis (disorder)"
+        }
+      ],
+      "direct_transition": "Diagnosis_Encounter"
+    },
+
+    "Diagnosis_Encounter": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "MS_Condition_Onset",
+      "codes": [
+        {
+          "system": "SNOMED-CT",
+          "code": "185347001",
+          "display": "Encounter for problem (procedure)"
+        }
+      ],
+      "direct_transition": "Diagnostic_Brain_MRI"
+    },
+
+    "Diagnostic_Brain_MRI": {
+      "type": "ImagingStudy",
+      "procedure_code": {
+        "system": "SNOMED-CT",
+        "code": "241598000",
+        "display": "Nuclear magnetic resonance imaging of brain (procedure)"
+      },
+      "series": [
+        {
+          "body_site": {
+            "system": "SNOMED-CT",
+            "code": "12738006",
+            "display": "Brain structure (body structure)"
+          },
+          "modality": {
+            "system": "DICOM-DCM",
+            "code": "MR",
+            "display": "Magnetic Resonance"
+          },
+          "instances": [
+            {
+              "title": "T1 Weighted Axial Brain",
+              "sop_class": {
+                "system": "https://dicom.nema.org/medical/dicom/current/output/chtml/part04/sect_B.5.html",
+                "code": "urn:oid:1.2.840.10008.5.1.4.1.1.4",
+                "display": "MR Image Storage"
+              }
+            }
+          ]
+        },
+        {
+          "body_site": {
+            "system": "SNOMED-CT",
+            "code": "12738006",
+            "display": "Brain structure (body structure)"
+          },
+          "modality": {
+            "system": "DICOM-DCM",
+            "code": "MR",
+            "display": "Magnetic Resonance"
+          },
+          "instances": [
+            {
+              "title": "FLAIR Axial Brain",
+              "sop_class": {
+                "system": "https://dicom.nema.org/medical/dicom/current/output/chtml/part04/sect_B.5.html",
+                "code": "urn:oid:1.2.840.10008.5.1.4.1.1.4",
+                "display": "MR Image Storage"
+              }
+            }
+          ]
+        }
+      ],
+      "direct_transition": "Annual_MRI_Delay"
+    },
+
+    "Annual_MRI_Delay": {
+      "type": "Delay",
+      "range": {
+        "low": 11,
+        "high": 13,
+        "unit": "months"
+      },
+      "direct_transition": "Annual_Brain_MRI"
+    },
+
+    "Annual_Brain_MRI": {
+      "type": "ImagingStudy",
+      "procedure_code": {
+        "system": "SNOMED-CT",
+        "code": "241598000",
+        "display": "Nuclear magnetic resonance imaging of brain (procedure)"
+      },
+      "series": [
+        {
+          "body_site": {
+            "system": "SNOMED-CT",
+            "code": "12738006",
+            "display": "Brain structure (body structure)"
+          },
+          "modality": {
+            "system": "DICOM-DCM",
+            "code": "MR",
+            "display": "Magnetic Resonance"
+          },
+          "instances": [
+            {
+              "title": "T1 Weighted Axial Brain",
+              "sop_class": {
+                "system": "https://dicom.nema.org/medical/dicom/current/output/chtml/part04/sect_B.5.html",
+                "code": "urn:oid:1.2.840.10008.5.1.4.1.1.4",
+                "display": "MR Image Storage"
+              }
+            }
+          ]
+        },
+        {
+          "body_site": {
+            "system": "SNOMED-CT",
+            "code": "12738006",
+            "display": "Brain structure (body structure)"
+          },
+          "modality": {
+            "system": "DICOM-DCM",
+            "code": "MR",
+            "display": "Magnetic Resonance"
+          },
+          "instances": [
+            {
+              "title": "FLAIR Axial Brain",
+              "sop_class": {
+                "system": "https://dicom.nema.org/medical/dicom/current/output/chtml/part04/sect_B.5.html",
+                "code": "urn:oid:1.2.840.10008.5.1.4.1.1.4",
+                "display": "MR Image Storage"
+              }
+            }
+          ]
+        }
+      ],
+      "direct_transition": "Start_DMT"
+    },
+
+    "Start_DMT": {
+      "type": "MedicationOrder",
+      "codes": [
+        {
+          "system": "RxNorm",
+          "code": "1165665",
+          "display": "dimethyl fumarate 240 MG Delayed Release Oral Capsule"
+        }
+      ],
+      "reason": "MS_Condition_Onset",
+      "direct_transition": "End_Encounter"
+    },
+
+    "End_Encounter": {
+      "type": "EncounterEnd",
+      "direct_transition": "Terminal"
+    }
+  }
+}

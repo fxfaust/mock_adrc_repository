@@ -47,6 +47,10 @@ protein_results (result_id, visit_id, protein_name, uniprot_id, npx_value, qc_fl
 - Push metadata fields + PNG file attachment to REDCap via API
 
 ### 3. EHR Data — HAPI FHIR Server + Synthea
+
+> **Note on MRI scope (project-specific quirk):** In real clinical practice, brain MRI is standard of care for ALL dementia workups — Alzheimer's, Vascular Dementia, and MS-related cognitive decline. In this project, `ImagingStudy` FHIR resources are generated **only for MS patients** because the only de-identified DICOM scans available for Orthanc testing came from an MS cohort (T1 and FLAIR sequences only). Alzheimer's and Vascular Dementia patients have full EHR records (diagnoses, MMSE scores, medications, care plans) but no synthetic MRI references. This is **not** representative of real-world practice.
+
+
 - Spin up HAPI FHIR (`hapiproject/hapi`) as a Docker service on port 8080
 - Generate synthetic patients using Synthea via Docker Compose (run-once container pattern):
   - Output FHIR R4 bundles to a mounted volume

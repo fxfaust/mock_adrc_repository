@@ -50,12 +50,16 @@ services:
     environment:
       hapi.fhir.fhir_version: R4
 
-  # Run once to generate patient data: docker compose up synthea
+  # Run once to generate patient data: docker compose run --rm synthea
+  # Rebuild image after module changes: docker compose build synthea
   synthea:
     build: ./docker/synthea
     volumes:
-      - ./synthea-output:/synthea/output # bind mount so that I can check the generated data in my local file system.
-    command: ["-p", "60", "-s", "42"] # this command in docker compose overrides defaults in dockerfile if adjusted.
+      - ./synthea-output:/synthea/output # bind mount so generated data is inspectable locally
+    # -a 60-85  → patients aged 60-85 at run time, old enough for dementia onset (64-80 yrs in module)
+    # -d ./modules → explicitly load custom modules (dementia.json override + ms_brain_mri.json)
+    # -p 60 -s 42 → 60 patients, fixed seed for reproducibility
+    command: ["-p", "60", "-s", "42", "-a", "60-85", "-d", "./modules"]
 
 volumes:
   redcap-data:

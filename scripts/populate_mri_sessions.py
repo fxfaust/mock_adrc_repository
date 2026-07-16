@@ -20,7 +20,7 @@ from pathlib import Path
 import pydicom
 from pydicom.uid import generate_uid
 
-FHIR_DIR = Path(__file__).parent.parent / "synthea-output" / "fhir"
+FHIR_DIR = Path(__file__).parent.parent / "synthea-output" / "fhir" # two levels up from this file's path
 MRI_OUT = Path(__file__).parent.parent / "mri_brain_scans"
 SRC_SESSION = MRI_OUT / "example_mri_session"
 T1_ZIP = SRC_SESSION / "3D_T1.dicom.zip"
